@@ -125,7 +125,8 @@ captured still/clip.
 Each device becomes an HA device (`identifiers: ["blink_<slug(name)>"]`) with:
 
 - a `Doorbell` **event** entity (`device_class: doorbell`, `event_types:
-  ["press"]`) that fires on `button_press`;
+  ["ring"]`, the type Home Assistant requires of a doorbell event entity) that
+  fires on `button_press`;
 - a diagnostic `Push event` entity that fires on every push.
 
 Payload fields are attached as event attributes. Entities are published with

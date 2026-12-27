@@ -1,7 +1,7 @@
 """MQTT publishing + Home Assistant discovery for Blink push events.
 
 Each Blink device becomes an HA device with:
-  * a ``Doorbell`` event entity (device_class ``doorbell``) that fires ``press``;
+  * a ``Doorbell`` event entity (device_class ``doorbell``) that fires ``ring``;
   * a diagnostic ``Push event`` entity carrying every push (motion, clips, ...).
 
 Device identifiers follow ``blink_<slug(name)>`` so entities merge with any
@@ -87,14 +87,14 @@ class MqttBridge:
             f"{disc}/event/blink_{ds}/doorbell/config",
             json.dumps({
                 "name": "Doorbell", "device_class": "doorbell",
-                "state_topic": f"{base}/{ds}/doorbell", "event_types": ["press"],
+                "state_topic": f"{base}/{ds}/doorbell", "event_types": ["ring"],
                 "availability_topic": self.avail,
                 "unique_id": f"blink_{ds}_doorbell_evt", "device": dev,
             }), retain=True)
         self.client.publish(
             f"{disc}/event/blink_{ds}/push_event/config",
             json.dumps({
-                "name": "Push event", "device_class": None,
+                "name": "Push event",
                 "state_topic": f"{base}/{ds}/push_event",
                 "event_types": KNOWN_EVENTS + ["other"],
                 "availability_topic": self.avail,
@@ -124,7 +124,7 @@ class MqttBridge:
         base = self.cfg.base_topic
         self.client.publish(f"{base}/{ds}/push_event", json.dumps({"event_type": norm, **attrs}))
         if et == "button_press":
-            self.client.publish(f"{base}/{ds}/doorbell", json.dumps({"event_type": "press", **attrs}))
-            log.info("DOORBELL press -> %s", name)
+            self.client.publish(f"{base}/{ds}/doorbell", json.dumps({"event_type": "ring", **attrs}))
+            log.info("DOORBELL ring -> %s", name)
         else:
             log.info("push %s -> %s", norm, name)
