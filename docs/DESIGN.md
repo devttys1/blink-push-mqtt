@@ -116,9 +116,16 @@ A doorbell press arrives as plaintext `app_data`:
 }
 ```
 
-Motion / smart-notification events use other `event_type` values and may carry
-signed `thumbnail_url` and `animated_video_url` links (short-lived JWTs) to the
-captured still/clip.
+A motion alert is a `motion` push, or, on accounts with video descriptions
+turned on, only a `smart_video_description` push a few seconds later whose
+`message` is the description. Both carry the same keys as a press (including
+`ring_event_id`), plus signed `thumbnail_url` and `animated_video_url` links to
+the captured still and clip, which open without a login while they last.
+
+A doorbell press is followed about 30 seconds later by a
+`smart_video_description` for the press clip. It has the same `created_at` as
+the press and its message starts with a bell emoji; the bridge uses both to
+keep it from counting as motion.
 
 ## Mapping to Home Assistant
 
@@ -127,6 +134,8 @@ Each device becomes an HA device (`identifiers: ["blink_<slug(name)>"]`) with:
 - a `Doorbell` **event** entity (`device_class: doorbell`, `event_types:
   ["ring"]`, the type Home Assistant requires of a doorbell event entity) that
   fires on `button_press`;
+- a `Motion` **event** entity (`device_class: motion`, `event_types:
+  ["motion"]`) that fires once per motion clip;
 - a diagnostic `Push event` entity that fires on every push.
 
 Payload fields are attached as event attributes. Entities are published with

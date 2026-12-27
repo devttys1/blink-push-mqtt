@@ -2,6 +2,7 @@
 
 Each Blink device becomes an HA device with:
   * a ``Doorbell`` event entity (device_class ``doorbell``) that fires ``ring``;
+  * a ``Motion`` event entity (device_class ``motion``) that fires ``motion``;
   * a diagnostic ``Push event`` entity carrying every push (motion, clips, ...).
 
 Device identifiers follow ``blink_<slug(name)>`` so entities merge with any
@@ -21,6 +22,11 @@ log = logging.getLogger("blinkpush.mqtt")
 
 # event_type values we surface as distinct HA event types; others -> "other".
 KNOWN_EVENTS = ["button_press", "motion", "smart_video_description", "clip"]
+# Pushes that announce a motion clip. With Blink's video descriptions turned on
+# there is no ``motion`` push at all: the alert arrives as
+# ``smart_video_description``, with the description as its message.
+MOTION_EVENTS = ("motion", "smart_video_description")
+BELL = "\U0001F514"  # Blink prefixes the description of a doorbell-press clip with this
 # payload keys copied onto the HA event as attributes.
 ATTR_KEYS = (
     "message", "created_at", "target_id", "camera", "network", "account_id",
@@ -57,6 +63,8 @@ class MqttBridge:
         self.avail = f"{cfg.base_topic}/push_status"
         self._seen: set[str] = set()
         self._recent: list[tuple] = []  # dedupe keys of recently published events
+        self._rings: list[tuple] = []   # (device, created_at) of recent button presses
+        self._motions: list[tuple] = []  # (device, created_at) of recent motion events
         self.client = mqtt.Client(client_id="blink-push-mqtt",
                                   callback_api_version=mqtt.CallbackAPIVersion.VERSION2)
         if cfg.mqtt_user:
@@ -92,6 +100,14 @@ class MqttBridge:
                 "unique_id": f"blink_{ds}_doorbell_evt", "device": dev,
             }), retain=True)
         self.client.publish(
+            f"{disc}/event/blink_{ds}/motion_alert/config",
+            json.dumps({
+                "name": "Motion", "device_class": "motion",
+                "state_topic": f"{base}/{ds}/motion_alert", "event_types": ["motion"],
+                "availability_topic": self.avail,
+                "unique_id": f"blink_{ds}_motion_evt", "device": dev,
+            }), retain=True)
+        self.client.publish(
             f"{disc}/event/blink_{ds}/push_event/config",
             json.dumps({
                 "name": "Push event",
@@ -123,8 +139,20 @@ class MqttBridge:
         norm = et if et in KNOWN_EVENTS else "other"
         base = self.cfg.base_topic
         self.client.publish(f"{base}/{ds}/push_event", json.dumps({"event_type": norm, **attrs}))
+        clip = (name, data.get("created_at"))
         if et == "button_press":
+            self._rings = (self._rings + [clip])[-20:]
             self.client.publish(f"{base}/{ds}/doorbell", json.dumps({"event_type": "ring", **attrs}))
             log.info("DOORBELL ring -> %s", name)
+        elif et in MOTION_EVENTS and not self._ring_followup(data, clip):
+            # one motion event per clip, even if Blink sends both kinds of push for it
+            if clip[1] is None or clip not in self._motions:
+                self._motions = (self._motions + [clip])[-20:]
+                self.client.publish(f"{base}/{ds}/motion_alert", json.dumps({"event_type": "motion", **attrs}))
+                log.info("MOTION -> %s", name)
         else:
             log.info("push %s -> %s", norm, name)
+
+    def _ring_followup(self, data: dict, clip: tuple) -> bool:
+        """True for the description of a doorbell-press clip, which is not motion."""
+        return clip in self._rings or str(data.get("message", "")).startswith(BELL)

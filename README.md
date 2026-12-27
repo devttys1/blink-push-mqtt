@@ -91,8 +91,15 @@ Published via MQTT discovery under each Blink device (`Blink <name>`):
 
 | Entity        | Type                     | Fires on                         |
 |---------------|--------------------------|----------------------------------|
-| `Doorbell`    | `event` (doorbell)       | doorbell button press            |
-| `Push event`  | `event` (diagnostic)     | any push (motion, clips, …)      |
+| `Doorbell`    | `event` (doorbell)       | doorbell button press (`ring`)   |
+| `Motion`      | `event` (motion)         | a motion alert (`motion`)        |
+| `Push event`  | `event` (diagnostic)     | every push, as it arrived        |
+
+With Blink's video descriptions turned on, a motion alert arrives a few seconds
+after the motion as a `smart_video_description` push, and its `message` is the
+description ("A person is walking up the path"). Without them it is a `motion`
+push. `Motion` fires once per clip for either. The description Blink sends
+after a doorbell press is not counted as motion.
 
 Each event's payload is attached as attributes: `message`, `created_at`,
 `camera`, `network`, `ring_event_id`, and — for motion/clip events — signed
@@ -110,6 +117,16 @@ automation:
       - service: notify.mobile_app
         data:
           message: "Someone is at the front door"
+  - alias: "Motion at the front door"
+    trigger:
+      - platform: state
+        entity_id: event.blink_front_door_motion
+    action:
+      - service: notify.mobile_app
+        data:
+          message: "{{ trigger.to_state.attributes.message }}"
+          data:
+            image: "{{ trigger.to_state.attributes.thumbnail_url }}"
 ```
 
 ## Configuration
