@@ -1,0 +1,12 @@
+# gitleaks configuration for blink-push-mqtt.
+#
+# blinkpush/constants.py holds the Firebase API key that ships inside the public
+# Blink Android app. It is identical for every user and is not an account
+# secret, so that exact value is allow-listed. Everything else, including any
+# other key in the same file, is scanned with the default rules.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Blink app's public, app-embedded Firebase API key"
+regexes = ['''AIzaSyBcgwrpglzCZJPUNNeQQnpBbJAFlas_XAI''']

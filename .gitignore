@@ -1,0 +1,19 @@
+# Secrets & runtime state — never commit
+creds.json
+fcm_creds.json
+*.env
+!config.example.env
+*.mitm
+*_bearer.txt
+fcm_token.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/

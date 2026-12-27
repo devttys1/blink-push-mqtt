@@ -1,0 +1,14 @@
+[Unit]
+Description=Blink push -> Home Assistant MQTT bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/blinkpush
+ExecStart=%h/blinkpush/venv/bin/blinkpush --env %h/blinkpush/.env run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
